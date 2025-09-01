@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Otimização de Anúncio Mercado Livre</title>
+<style>
+body { font-family: Arial, sans-serif; margin: 20px; background: #f4f4f4; }
+h1 { color: #333; }
+.box { background: #fff; padding: 20px; margin-bottom: 20px; border-radius: 8px; }
+input, textarea, button { width: 100%; padding: 10px; margin-top: 10px; border-radius: 5px; border: 1px solid #ccc; }
+button { background: #ffcc00; border: none; font-weight: bold; cursor: pointer; }
+button:hover { background: #ffb300; }
+</style>
+</head>
+<body>
+<h1>🛠 Otimizador de Anúncio Mercado Livre</h1>
+
+<div class="box">
+<label>Cole o link do seu anúncio:</label>
+<input type="text" id="linkAnuncio" placeholder="Ex: https://produto.mercadolivre.com.br/...">
+<button onclick="otimizarAnuncio()">Otimizar Anúncio</button>
+</div>
+
+<div class="box" id="resultado">
+<h2>Resultado</h2>
+<p>Otimização aparecerá aqui.</p>
+</div>
+
+<script>
+async function otimizarAnuncio() {
+    const link = document.getElementById('linkAnuncio').value;
+    if(!link) { alert("Cole o link do anúncio."); return; }
+
+    const idMatch = link.match(/\/([^\/]+)$/);
+    if(!idMatch) { alert("Link inválido."); return; }
+
+    const id = idMatch[1];
+    document.getElementById('resultado').innerHTML = "<p>⏳ Buscando dados do anúncio...</p>";
+
+    try {
+        const url = `https://api.allorigins.win/get?url=${encodeURIComponent("https://api.mercadolibre.com/items/" + id)}`;
+        const response = await fetch(url);
+        const data = await response.json();
+        const anuncio = JSON.parse(data.contents);
+
+        const titulo = anuncio.title;
+        const preco = anuncio.price;
+
+        // Busca concorrentes do mesmo produto
+        const searchUrl = `https://api.allorigins.win/get?url=${encodeURIComponent("https://api.mercadolibre.com/sites/MLB/search?q=" + encodeURIComponent(titulo))}`;
+        const searchResponse = await fetch(searchUrl);
+        const searchData = await searchResponse.json();
+        const resultados = JSON.parse(searchData.contents).results;
+
+        // Título otimizado: pegar palavras mais frequentes
+        let palavras = [];
+        resultados.forEach(r => palavras = palavras.concat(r.title.toLowerCase().split(" ")));
+        const stopwords = ["de","para","com","e","o","a","os","as","em","do","da","por","no","na","sem"];
+        palavras = palavras.filter(p => p.length>2 && !stopwords.includes(p));
+        const freq = {};
+        palavras.forEach(p => freq[p] = (freq[p]||0)+1);
+        const sorted = Object.entries(freq).sort((a,b)=>b[1]-a[1]);
+        let tituloOtimizado = "";
+        for(let [p] of sorted){ if((tituloOtimizado+" "+p).trim().length<=60) tituloOtimizado=(tituloOtimizado+" "+p).trim(); }
+
+        // Preço competitivo: pegar menor preço entre os 10 primeiros
+        const precos = resultados.slice(0,10).map(r=>r.price);
+        const precoSugerido = Math.min(...precos, preco);
+
+        // Descrição simplificada (exemplo)
+        const descricao = anuncio.description ? anuncio.description.substring(0,200) + "..." : "Sem descrição disponível";
+
+        let html = `<p><strong>Título sugerido:</strong> ${tituloOtimizado}</p>`;
+        html += `<p><strong>Descrição:</strong> ${descricao}</p>`;
+        html += `<p><strong>Preço sugerido:</strong> R$ ${precoSugerido}</p>`;
+
+        document.getElementById('resultado').innerHTML = html;
+
+    } catch(e) {
+        document.getElementById('resultado').innerHTML = "<p>⚠️ Erro ao buscar ou otimizar o anúncio.</p>";
+        console.error(e);
+    }
+}
+</script>
+</body>
+</html>
